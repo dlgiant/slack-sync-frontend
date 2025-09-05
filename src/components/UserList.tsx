@@ -21,11 +21,11 @@ import {
   Divider
 } from '@mui/material';
 import { TransitionGroup } from 'react-transition-group';
-import { Search, Sync, Person, FilterList, ExpandMore, ExpandLess, Lock } from '@mui/icons-material';
+import { Search, Sync, Person, FilterList, ExpandMore, ExpandLess, Lock, AccessTime } from '@mui/icons-material';
 import { getUsers, getUser, syncUsers } from '../services/api';
 import { useWebSocket } from '../contexts/WebSocketContext';
 import { User } from '../types/User';
-import { Socket } from 'socket.io-client';
+import { useUserDurations } from '../hooks/useUserDurations';
 
 const UserList: React.FC = () => {
   const [users, setUsers] = useState<User[]>([]);
@@ -48,6 +48,9 @@ const UserList: React.FC = () => {
   const { socket } = useWebSocket();
   // Store filter refs to access current values in socket handlers
   const filtersRef = React.useRef({ searchTerm, onlineOnly });
+  
+  // Get user durations
+  const { formatUserDuration } = useUserDurations(users.map(user => user.id));
   
   // Update filter refs when they change
   React.useEffect(() => {
@@ -438,12 +441,58 @@ const UserList: React.FC = () => {
                       opacity: user.deleted ? 0.6 : 1,
                       transition: 'all 0.3s ease-in-out',
                       transform: 'scale(1)',
+                      position: 'relative',
                       '&:hover': {
                         transform: 'translateY(-2px) scale(1.02)',
                         boxShadow: 3,
                       }
                     }}
                   >
+                  {/* Duration Display - Top Right Corner */}
+                  <Box
+                    sx={{
+                      position: 'absolute',
+                      top: 8,
+                      right: 8,
+                      backgroundColor: user.isOnline ? 'success.main' : 'text.disabled',
+                      color: 'white',
+                      padding: '2px 6px',
+                      borderRadius: '8px',
+                      fontSize: '0.65rem',
+                      fontWeight: 500,
+                      zIndex: 10,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 0.5,
+                      minWidth: '40px',
+                      justifyContent: 'center',
+                      opacity: 0.9,
+                      boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                    }}
+                  >
+                    <AccessTime sx={{ fontSize: '0.75rem' }} />
+                    <span>{formatUserDuration(user.id)}</span>
+                  </Box>
+                  {/* Lock Tooltip Hint - Only show on hover */}
+                  <Box
+                    sx={{
+                      position: 'absolute',
+                      bottom: 8,
+                      right: 8,
+                      backgroundColor: 'rgba(0, 0, 0, 0.7)',
+                      color: 'white',
+                      padding: '4px 8px',
+                      borderRadius: '4px',
+                      fontSize: '0.75rem',
+                      zIndex: 10,
+                      opacity: hoveredUserId === user.id && !lockedUserId ? 1 : 0,
+                      transition: 'opacity 0.3s ease-in-out',
+                      pointerEvents: 'none',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    Click to Lock (🔒) Tooltip
+                  </Box>
               <CardContent sx={{ 
                 flex: 1,
                 display: 'flex',
@@ -734,6 +783,13 @@ const UserList: React.FC = () => {
                             </Typography>
                           </Box>
                         )}
+                        
+                        <Box>
+                          <Typography variant="caption" color="text.secondary">Activity Duration</Typography>
+                          <Typography variant="body2">
+                            Today: {formatUserDuration(user.id)}
+                          </Typography>
+                        </Box>
                       </Box>
                     </Paper>
                   </Fade>
