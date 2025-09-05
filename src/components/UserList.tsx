@@ -22,8 +22,8 @@ import {
 } from '@mui/material';
 import { TransitionGroup } from 'react-transition-group';
 import { Search, Sync, Person, FilterList, ExpandMore, ExpandLess, Lock } from '@mui/icons-material';
-import { getUsers, syncUsers } from '../services/api';
-import { setupSocket } from '../services/socket';
+import { getUsers, getUser, syncUsers } from '../services/api';
+import { useWebSocket } from '../contexts/WebSocketContext';
 import { User } from '../types/User';
 import { Socket } from 'socket.io-client';
 
@@ -44,8 +44,15 @@ const UserList: React.FC = () => {
   const [lockedUserId, setLockedUserId] = useState<string | null>(null);
   const [hoverTimeout, setHoverTimeout] = useState<NodeJS.Timeout | null>(null);
 
-  // Store socket in a ref to persist across renders
-  const socketRef = React.useRef<Socket | null>(null);
+  // Get socket from context
+  const { socket } = useWebSocket();
+  // Store filter refs to access current values in socket handlers
+  const filtersRef = React.useRef({ searchTerm, onlineOnly });
+  
+  // Update filter refs when they change
+  React.useEffect(() => {
+    filtersRef.current = { searchTerm, onlineOnly };
+  }, [searchTerm, onlineOnly]);
   
   // Handle click outside to unlock tooltip
   useEffect(() => {
@@ -70,95 +77,138 @@ const UserList: React.FC = () => {
     };
   }, [lockedUserId]);
   
-  // Set up WebSocket connection once
+  // Set up WebSocket listeners
   useEffect(() => {
-    if (!socketRef.current) {
-      socketRef.current = setupSocket();
-      
-      socketRef.current.on('userCreated', (user: User) => {
-        setUsers(prev => [user, ...prev]);
-        setTotal(prev => prev + 1);
-      });
-      
-      socketRef.current.on('userUpdated', (updatedUser: User) => {
-        setUsers(prev => prev.map(user => 
-          user.id === updatedUser.id ? updatedUser : user
-        ));
-        // Unlock tooltip if this user was locked
-        if (lockedUserId === updatedUser.id) {
-          setLockedUserId(null);
-          setTooltipOpen(false);
-          setHoveredUserId(null);
-          setAnchorEl(null);
-        }
-      });
-      
-      socketRef.current.on('userDeleted', (userId: string) => {
-        setUsers(prev => prev.filter(user => user.id !== userId));
-        setTotal(prev => prev - 1);
-      });
+    if (!socket) {
+      console.log('⏳ Waiting for WebSocket connection...');
+      return;
     }
     
-    return () => {
-      if (socketRef.current) {
-        socketRef.current.disconnect();
-        socketRef.current = null;
-      }
-    };
-  }, []); // Only set up socket once
-  
-  // Set up presence change listener with access to current filter state
-  useEffect(() => {
-    if (!socketRef.current) return;
+    console.log('🔌 Setting up WebSocket listeners in UserList');
     
-    const handlePresenceChange = (data: { userId: string; presence: string; isOnline: boolean; name: string }) => {
-      console.log(`🔄 Presence changed for ${data.name}: ${data.presence} (online: ${data.isOnline})`);
-      console.log('Event data:', data);
-      console.log('Current onlineOnly filter:', onlineOnly);
-      
+    socket.on('userCreated', (user: User) => {
+      console.log('📥 userCreated event received:', user);
       setUsers(prev => {
-        console.log('Current users in state:', prev.map(u => ({ id: u.id, name: u.name, isOnline: u.isOnline })));
-        const userIndex = prev.findIndex(u => u.id === data.userId);
-        console.log(`User ${data.userId} found at index: ${userIndex}`);
-        
-        if (userIndex !== -1) {
-          const updated = [...prev];
-          console.log(`✅ Updating user ${prev[userIndex].name}: ${prev[userIndex].isOnline} -> ${data.isOnline}`);
-          updated[userIndex] = { ...prev[userIndex], presence: data.presence, isOnline: data.isOnline };
-          return updated;
-        }
-        return prev;
+        const filters = filtersRef.current;
+        // Only add if matches current filters
+        if (filters.onlineOnly && !user.isOnline) return prev;
+        if (filters.searchTerm && !user.name.toLowerCase().includes(filters.searchTerm.toLowerCase()) && 
+            !user.realName?.toLowerCase().includes(filters.searchTerm.toLowerCase())) return prev;
+        return [user, ...prev];
       });
-      
-      // Unlock tooltip if this user's presence changed while locked
-      if (lockedUserId === data.userId) {
+      setTotal(prev => prev + 1);
+    });
+    
+    socket.on('userUpdated', (updatedUser: User) => {
+      console.log('📥 userUpdated event received:', updatedUser);
+      setUsers(prev => {
+        const filters = filtersRef.current;
+        // Check if user should be filtered out
+        if (filters.onlineOnly && !updatedUser.isOnline) {
+          return prev.filter(user => user.id !== updatedUser.id);
+        }
+        if (filters.searchTerm && !updatedUser.name.toLowerCase().includes(filters.searchTerm.toLowerCase()) && 
+            !updatedUser.realName?.toLowerCase().includes(filters.searchTerm.toLowerCase())) {
+          return prev.filter(user => user.id !== updatedUser.id);
+        }
+        
+        // Update the user if it's in the list
+        const exists = prev.some(user => user.id === updatedUser.id);
+        if (exists) {
+          return prev.map(user => user.id === updatedUser.id ? updatedUser : user);
+        } else {
+          // Add user if it now matches filters
+          return [updatedUser, ...prev];
+        }
+      });
+      // Unlock tooltip if this user was locked
+      if (lockedUserId === updatedUser.id) {
         setLockedUserId(null);
         setTooltipOpen(false);
         setHoveredUserId(null);
         setAnchorEl(null);
       }
+    });
+    
+    socket.on('userDeleted', (userId: string) => {
+      console.log('📥 userDeleted event received:', userId);
+      setUsers(prev => prev.filter(user => user.id !== userId));
+      setTotal(prev => prev - 1);
+    });
+    
+    socket.on('userPresenceChanged', async (data: { userId: string; presence: string; isOnline: boolean; name: string }) => {
+      console.log(`📥 userPresenceChanged event received for ${data.name}: ${data.presence} (online: ${data.isOnline})`);
+      console.log('Event data:', data);
       
-      // If filters are active, refetch to show/hide users based on new status
-      if (onlineOnly) {
-        // Small delay to let state update first
-        setTimeout(() => {
-          fetchUsers();
-        }, 100);
-      }
-    };
+      setUsers(prev => {
+        console.log('Current users before update:', prev.map(u => ({ id: u.id, name: u.name, isOnline: u.isOnline })));
+        const filters = filtersRef.current;
+        const userIndex = prev.findIndex(u => u.id === data.userId);
+        console.log(`User ${data.userId} found at index: ${userIndex}`);
+        
+        if (userIndex !== -1) {
+          // User exists in list - update their status
+          const updated = [...prev];
+          const oldUser = prev[userIndex];
+          console.log(`Updating user ${oldUser.name}: isOnline ${oldUser.isOnline} -> ${data.isOnline}, presence ${oldUser.presence} -> ${data.presence}`);
+          updated[userIndex] = { ...prev[userIndex], presence: data.presence, isOnline: data.isOnline };
+          
+          // Filter out offline users if onlineOnly is enabled
+          if (filters.onlineOnly && !data.isOnline) {
+            console.log(`Filtering out offline user ${data.name} due to onlineOnly filter`);
+            return updated.filter(u => u.id !== data.userId);
+          }
+          console.log('Updated users:', updated.map(u => ({ id: u.id, name: u.name, isOnline: u.isOnline })));
+          return updated;
+        } else {
+          // User not in list - if they're online and filters allow, fetch and add them
+          console.log(`User ${data.userId} not found in current list`);
+          if (data.isOnline && (!filters.onlineOnly || data.isOnline)) {
+            console.log(`User ${data.name} came online and should be added to list - fetching full user data`);
+            // Fetch the full user data and add to list
+            fetchSingleUser(data.userId);
+          }
+        }
+        return prev;
+      });
+    });
     
-    socketRef.current.on('userPresenceChanged', handlePresenceChange);
-    
+    // Cleanup listeners when socket changes or component unmounts
     return () => {
-      if (socketRef.current) {
-        socketRef.current.off('userPresenceChanged', handlePresenceChange);
+      if (socket) {
+        console.log('🔌 Cleaning up UserList WebSocket listeners');
+        socket.off('userCreated');
+        socket.off('userUpdated');
+        socket.off('userDeleted');
+        socket.off('userPresenceChanged');
       }
     };
-  }, [onlineOnly, lockedUserId]); // Re-setup when filter or lockedUserId changes
+  }, [socket]); // Re-setup when socket changes
   
-  // Fetch users when filters change
+  // Handle locked tooltip cleanup when user changes
+  useEffect(() => {
+    // This effect only handles cleanup of locked tooltips
+    return () => {
+      if (lockedUserId) {
+        setLockedUserId(null);
+        setTooltipOpen(false);
+        setHoveredUserId(null);
+        setAnchorEl(null);
+      }
+    };
+  }, [lockedUserId]);
+  
+  // Initial fetch only
   useEffect(() => {
     fetchUsers();
+  }, []); // Only fetch once on mount
+  
+  // Handle filter/pagination changes on existing data
+  useEffect(() => {
+    if (users.length > 0) {
+      // Request fresh data from server when filters change
+      fetchUsers();
+    }
   }, [page, searchTerm, onlineOnly]);
 
   const fetchUsers = async () => {
@@ -177,13 +227,33 @@ const UserList: React.FC = () => {
     }
   };
 
+  const fetchSingleUser = async (userId: string) => {
+    try {
+      console.log(`Fetching user data for ${userId}`);
+      const user = await getUser(userId);
+      console.log(`Fetched user:`, user);
+      
+      setUsers(prev => {
+        // Check if user already exists
+        const exists = prev.some(u => u.id === userId);
+        if (!exists) {
+          console.log(`Adding user ${user.name} to list`);
+          return [user, ...prev];
+        }
+        return prev;
+      });
+    } catch (err) {
+      console.error(`Failed to fetch user ${userId}:`, err);
+    }
+  };
+
   const handleSync = async () => {
     try {
       setSyncing(true);
       setError(null);
       const result = await syncUsers();
       console.log('Sync result:', result);
-      await fetchUsers();
+      // No need to refetch - WebSocket events will update the list
     } catch (err) {
       setError('Failed to sync users. Please try again.');
       console.error('Error syncing users:', err);

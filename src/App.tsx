@@ -13,6 +13,7 @@ import { ThemeProvider, createTheme } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import UserList from './components/UserList';
 import ConnectionStatus from './components/ConnectionStatus';
+import { WebSocketProvider, useWebSocket } from './contexts/WebSocketContext';
 import { getAuthStatus } from './services/api';
 import './App.css';
 
@@ -28,10 +29,11 @@ const theme = createTheme({
   },
 });
 
-function App() {
-  const [isConnected, setIsConnected] = useState(false);
+function AppContent() {
+  const [isSlackConnected, setIsSlackConnected] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const { isConnected: isWebSocketConnected } = useWebSocket();
 
   useEffect(() => {
     checkConnection();
@@ -52,10 +54,10 @@ function App() {
     try {
       const status = await getAuthStatus();
       setConnectionStatus(status);
-      setIsConnected(status.connected);
+      setIsSlackConnected(status.connected);
     } catch (error) {
       console.error('Error checking connection:', error);
-      setIsConnected(false);
+      setIsSlackConnected(false);
     } finally {
       setLoading(false);
     }
@@ -89,14 +91,14 @@ function App() {
       <AppBar position="static" color="primary">
         <Toolbar>
           <Typography variant="h6" component="div" sx={{ flexGrow: 1 }}>
-            Workpace Users Sync
+            Workspace Users Sync
           </Typography>
-          <ConnectionStatus connected={isConnected} />
+          <ConnectionStatus connected={isSlackConnected && isWebSocketConnected} />
         </Toolbar>
       </AppBar>
       
       <Container maxWidth="xl" sx={{ mt: 4 }}>
-        {!isConnected ? (
+        {!isSlackConnected ? (
           <Box sx={{ textAlign: 'center', py: 8 }}>
             <Alert severity="info" sx={{ mb: 4 }}>
               Connect your Slack workspace to sync and view users
@@ -117,6 +119,11 @@ function App() {
           </Box>
         ) : (
           <>
+            {!isWebSocketConnected && (
+              <Alert severity="warning" sx={{ mb: 2 }}>
+                WebSocket disconnected. Real-time updates are unavailable.
+              </Alert>
+            )}
             <Box>
               {connectionStatus && (
                 <Typography variant="h6" color="text.primary">
@@ -129,6 +136,14 @@ function App() {
         )}
       </Container>
     </ThemeProvider>
+  );
+}
+
+function App() {
+  return (
+    <WebSocketProvider>
+      <AppContent />
+    </WebSocketProvider>
   );
 }
 

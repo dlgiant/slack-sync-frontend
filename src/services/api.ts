@@ -1,34 +1,14 @@
 import axios from 'axios';
 import { User } from '../types/User';
 
-// Determine the correct backend URL based on environment
-const getApiUrl = () => {
-  // Use environment variable if set
-  if (process.env.REACT_APP_BACKEND_URL) {
-    return process.env.REACT_APP_BACKEND_URL;
-  }
-  
-  // If we're on Vercel deployment, use the Railway URL
-  if (window.location.hostname === 'mandrel-slack.vercel.app' || 
-      window.location.hostname.includes('vercel.app')) {
-    return 'https://mandrel-slack-backend-production.up.railway.app';
-  }
-  
-  // If we're on localhost:3000, use ngrok for local development
-  if (window.location.hostname === 'localhost' && window.location.port === '3000') {
-    return 'https://mature-badly-beagle.ngrok-free.app';
-  }
-  
-  // Default to localhost backend
-  return 'http://localhost:3001';
-};
-
-const API_URL = getApiUrl();
+// Use environment variable for backend URL, fallback to localhost
+const API_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:3001';
 
 const api = axios.create({
   baseURL: `${API_URL}/api`,
   headers: {
     'Content-Type': 'application/json',
+    'ngrok-skip-browser-warning': 'true'
   },
   withCredentials: true,
 });

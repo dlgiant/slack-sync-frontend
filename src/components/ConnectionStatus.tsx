@@ -1,6 +1,6 @@
 import React from 'react';
-import { Box, Typography } from '@mui/material';
-import { CheckCircle, Cancel } from '@mui/icons-material';
+import { Box, Typography, Tooltip } from '@mui/material';
+import { CheckCircle, Cancel, Warning } from '@mui/icons-material';
 
 interface ConnectionStatusProps {
   connected: boolean;
@@ -8,23 +8,25 @@ interface ConnectionStatusProps {
 
 const ConnectionStatus: React.FC<ConnectionStatusProps> = ({ connected }) => {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-      {connected ? (
-        <>
-          <CheckCircle color="success" />
-          <Typography variant="body2" sx={{ color: 'white' }}>
-            Connected
-          </Typography>
-        </>
-      ) : (
-        <>
-          <Cancel color="error" />
-          <Typography variant="body2" sx={{ color: 'white' }}>
-            Not Connected
-          </Typography>
-        </>
-      )}
-    </Box>
+    <Tooltip title={connected ? 'WebSocket connected - Real-time updates active' : 'WebSocket disconnected - Real-time updates unavailable'}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, cursor: 'pointer' }}>
+        {connected ? (
+          <>
+            <CheckCircle sx={{ color: '#4caf50' }} />
+            <Typography variant="body2" sx={{ color: 'white' }}>
+              Connected
+            </Typography>
+          </>
+        ) : (
+          <>
+            <Warning sx={{ color: '#ff9800' }} />
+            <Typography variant="body2" sx={{ color: 'white' }}>
+              Disconnected
+            </Typography>
+          </>
+        )}
+      </Box>
+    </Tooltip>
   );
 };
 

@@ -1,28 +1,7 @@
 import { io, Socket } from 'socket.io-client';
 
-// Determine the correct backend URL based on environment
-const getSocketUrl = () => {
-  // Use environment variable if set
-  if (process.env.REACT_APP_BACKEND_URL) {
-    return process.env.REACT_APP_BACKEND_URL;
-  }
-  
-  // If we're on Vercel deployment, use the Railway URL
-  if (window.location.hostname === 'mandrel-slack.vercel.app' || 
-      window.location.hostname.includes('vercel.app')) {
-    return 'https://mandrel-slack-backend-production.up.railway.app';
-  }
-  
-  // If we're on localhost:3000, use ngrok for local development
-  if (window.location.hostname === 'localhost' && window.location.port === '3000') {
-    return 'https://mature-badly-beagle.ngrok-free.app';
-  }
-  
-  // Default to localhost backend
-  return 'http://localhost:3001';
-};
-
-const SOCKET_URL = getSocketUrl();
+// Use environment variable for backend URL, fallback to localhost
+const SOCKET_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:3001';
 
 let socket: Socket | null = null;
 
@@ -30,20 +9,39 @@ export const setupSocket = (): Socket => {
   if (!socket) {
     console.log('Connecting to WebSocket at:', SOCKET_URL);
     socket = io(SOCKET_URL, {
-      transports: ['websocket', 'polling'], // Try WebSocket first, fallback to polling
+      transports: ['polling', 'websocket'], // Start with polling for ngrok, then upgrade to websocket
       withCredentials: true,
+      extraHeaders: {
+        'ngrok-skip-browser-warning': 'true'
+      },
+      reconnection: true,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      reconnectionAttempts: 5
     });
 
     socket.on('connect', () => {
-      console.log('Connected to WebSocket server');
+      console.log('✅ Connected to WebSocket server');
+      console.log('Socket ID:', socket?.id);
+      console.log('Transport:', (socket as any)?.io?.engine?.transport?.name);
     });
 
-    socket.on('disconnect', () => {
-      console.log('Disconnected from WebSocket server');
+    socket.on('disconnect', (reason) => {
+      console.log('❌ Disconnected from WebSocket server:', reason);
+    });
+
+    socket.on('connect_error', (error) => {
+      console.error('❌ WebSocket connection error:', error.message);
+      console.error('Error type:', (error as any).type);
     });
 
     socket.on('error', (error) => {
-      console.error('WebSocket error:', error);
+      console.error('❌ WebSocket error:', error);
+    });
+    
+    // Test event listener
+    socket.on('test', (data) => {
+      console.log('📨 Test event received:', data);
     });
   }
 
