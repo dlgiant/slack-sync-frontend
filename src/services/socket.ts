@@ -25,7 +25,7 @@ export const setupSocket = (): Socket => {
   if (!socket) {
     console.log('Connecting to WebSocket at:', SOCKET_URL);
     socket = io(SOCKET_URL, {
-      transports: ['polling'], // Use polling for ngrok compatibility
+      transports: ['polling'], // Use polling for Railway compatibility
       withCredentials: true,
     });
 

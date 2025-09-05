@@ -8,10 +8,10 @@ const getApiUrl = () => {
     return process.env.REACT_APP_BACKEND_URL;
   }
   
-  // If we're on Vercel deployment, use the ngrok URL
+  // If we're on Vercel deployment, use the Railway URL
   if (window.location.hostname === 'mandrel-slack.vercel.app' || 
       window.location.hostname.includes('vercel.app')) {
-    return 'https://mature-badly-beagle.ngrok-free.app';
+    return 'https://mandrel-slack-backend-production.up.railway.app';
   }
   
   // Default to localhost for local development
