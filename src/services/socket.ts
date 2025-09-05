@@ -13,7 +13,12 @@ const getSocketUrl = () => {
     return 'https://mandrel-slack-backend-production.up.railway.app';
   }
   
-  // Default to localhost for local development
+  // If we're on localhost:3000, use ngrok for local development
+  if (window.location.hostname === 'localhost' && window.location.port === '3000') {
+    return 'https://mature-badly-beagle.ngrok-free.app';
+  }
+  
+  // Default to localhost backend
   return 'http://localhost:3001';
 };
 
