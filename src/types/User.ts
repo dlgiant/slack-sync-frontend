@@ -1,0 +1,37 @@
+export interface User {
+  id: string;
+  teamId: string;
+  name: string;
+  deleted: boolean;
+  realName?: string;
+  tz?: string;
+  tzLabel?: string;
+  tzOffset?: number;
+  email?: string;
+  phone?: string;
+  skype?: string;
+  title?: string;
+  statusText?: string;
+  statusEmoji?: string;
+  statusExpiration?: number;
+  avatarHash?: string;
+  image24?: string;
+  image32?: string;
+  image48?: string;
+  image72?: string;
+  image192?: string;
+  image512?: string;
+  isAdmin: boolean;
+  isOwner: boolean;
+  isPrimaryOwner: boolean;
+  isRestricted: boolean;
+  isUltraRestricted: boolean;
+  isBot: boolean;
+  isAppUser: boolean;
+  updated?: number;
+  lastSyncedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  presence?: string;
+  isOnline?: boolean;
+}
