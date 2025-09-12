@@ -7,11 +7,14 @@ import {
   Box,
   Alert,
   Button,
-  CircularProgress
+  CircularProgress,
+  Tab,
+  Tabs
 } from '@mui/material';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import UserList from './components/UserList';
+import AnalyticsDashboard from './components/AnalyticsDashboard';
 import ConnectionStatus from './components/ConnectionStatus';
 import { WebSocketProvider, useWebSocket } from './contexts/WebSocketContext';
 import { getAuthStatus } from './services/api';
@@ -31,8 +34,9 @@ const theme = createTheme({
 
 function AppContent() {
   const [isSlackConnected, setIsSlackConnected] = useState(false);
-  const [connectionStatus, setConnectionStatus] = useState<any>(null);
+  const [connectionStatus, setConnectionStatus] = useState<{ team?: string } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [currentTab, setCurrentTab] = useState(0);
   const { isConnected: isWebSocketConnected } = useWebSocket();
 
   useEffect(() => {
@@ -131,7 +135,20 @@ function AppContent() {
                 </Typography>
               )}
             </Box>
-            <UserList />
+            
+            <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
+              <Tabs 
+                value={currentTab} 
+                onChange={(_, newValue) => setCurrentTab(newValue)}
+                aria-label="navigation tabs"
+              >
+                <Tab label="Users" />
+                <Tab label="Analytics" />
+              </Tabs>
+            </Box>
+            
+            {currentTab === 0 && <UserList />}
+            {currentTab === 1 && <AnalyticsDashboard />}
           </>
         )}
       </Container>

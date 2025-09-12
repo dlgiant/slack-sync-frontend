@@ -22,8 +22,12 @@ export const setupSocket = (): Socket => {
 
     socket.on('connect', () => {
       console.log('✅ Connected to WebSocket server');
-      console.log('Socket ID:', socket?.id);
-      console.log('Transport:', (socket as any)?.io?.engine?.transport?.name);
+      if (socket) {
+        console.log('Socket ID:', socket.id);
+        console.log('Transport:', socket.io?.engine?.transport?.name);
+      } else {
+        console.log('❌ Socket is undefined');  
+      }
     });
 
     socket.on('disconnect', (reason) => {
@@ -32,7 +36,6 @@ export const setupSocket = (): Socket => {
 
     socket.on('connect_error', (error) => {
       console.error('❌ WebSocket connection error:', error.message);
-      console.error('Error type:', (error as any).type);
     });
 
     socket.on('error', (error) => {
@@ -50,6 +53,7 @@ export const setupSocket = (): Socket => {
 
 export const disconnectSocket = (): void => {
   if (socket) {
+    socket.removeAllListeners();
     socket.disconnect();
     socket = null;
   }

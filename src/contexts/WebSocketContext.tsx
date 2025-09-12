@@ -1,5 +1,5 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
-import { setupSocket } from '../services/socket';
+import { setupSocket, disconnectSocket } from '../services/socket';
 import { Socket } from 'socket.io-client';
 
 interface WebSocketContextType {
@@ -40,7 +40,7 @@ export const WebSocketProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     return () => {
       console.log('🔌 Cleaning up WebSocket context');
-      // Don't disconnect in development to prevent React StrictMode issues
+      disconnectSocket();
     };
   }, []);
 
