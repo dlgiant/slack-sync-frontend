@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, Typography, Tooltip } from '@mui/material';
-import { CheckCircle, Cancel, Warning } from '@mui/icons-material';
+import { CheckCircle, Warning } from '@mui/icons-material';
 
 interface ConnectionStatusProps {
   connected: boolean;

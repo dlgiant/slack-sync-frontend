@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   Box,
   Card,
@@ -49,8 +49,9 @@ const UserList: React.FC = () => {
   // Store filter refs to access current values in socket handlers
   const filtersRef = React.useRef({ searchTerm, onlineOnly });
   
-  // Get user durations
-  const { formatUserDuration } = useUserDurations(users.map(user => user.id));
+  // Get user durations - memoize user IDs to prevent unnecessary hook re-runs
+  const userIds = useMemo(() => users.map(user => user.id), [users]);
+  const { formatUserDuration } = useUserDurations(userIds);
   
   // Update filter refs when they change
   React.useEffect(() => {
@@ -59,7 +60,7 @@ const UserList: React.FC = () => {
   
   // Handle click outside to unlock tooltip
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
+    const handleClickOutside = () => {
       if (lockedUserId) {
         setLockedUserId(null);
         setTooltipOpen(false);
@@ -186,7 +187,7 @@ const UserList: React.FC = () => {
         socket.off('userPresenceChanged');
       }
     };
-  }, [socket]); // Re-setup when socket changes
+  }, [socket, lockedUserId]); // Re-setup when socket changes or tooltip is locked
   
   // Handle locked tooltip cleanup when user changes
   useEffect(() => {
@@ -201,20 +202,7 @@ const UserList: React.FC = () => {
     };
   }, [lockedUserId]);
   
-  // Initial fetch only
-  useEffect(() => {
-    fetchUsers();
-  }, []); // Only fetch once on mount
-  
-  // Handle filter/pagination changes on existing data
-  useEffect(() => {
-    if (users.length > 0) {
-      // Request fresh data from server when filters change
-      fetchUsers();
-    }
-  }, [page, searchTerm, onlineOnly]);
-
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -228,7 +216,12 @@ const UserList: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, searchTerm, onlineOnly]);
+  
+  // Single effect to handle both initial fetch and filter changes
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]); // This will trigger when fetchUsers dependencies change
 
   const fetchSingleUser = async (userId: string) => {
     try {
